@@ -6,9 +6,11 @@
 	},
 	"include": [
 		"src",
+		"scripts",
 		"vite.config.ts",
 		"prettier.config.js",
 		"eslint.config.js",
 		"drizzle.config.ts"
-	]
+	],
+	"exclude": ["src/service-worker"]
 }

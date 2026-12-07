@@ -25,7 +25,8 @@ import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
 	plugins: [
-		svelteDevtools(),
+		// Keep DevTools available without wrapping Svelte's hydration and render functions.
+		svelteDevtools({ componentTracking: false }),
 		mdsvex({
 			heading_ids: true,
 			unwrap_images: true,

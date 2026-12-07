@@ -43,6 +43,60 @@ npm run dev
 npm run dev -- --open
 ```
 
+## Authentication
+
+Set `AUTH_SESSION_SECRET` in `.env` using the generator in `.env.example`, and apply the Drizzle
+schema to your configured database before creating accounts.
+
+Run these commands from a trusted terminal with database access:
+
+```sh
+pnpm user:manage create "John Smith"         # suggests jsmith
+pnpm user:manage create "Jane Smith" janes   # administrator chooses a unique username
+pnpm user:manage enroll <existing-user-uuid> jsmith
+pnpm user:manage reset jsmith
+pnpm user:manage disable jsmith
+```
+
+Creation, enrollment, and reset print a generated password. Share it privately with the account
+holder. Resetting or disabling an account invalidates its existing sessions; resetting a disabled
+account re-enables it. Users sign in at `/login`.
+
+## Edit the handbook
+
+Apply the database migrations before running this version. With your database settings in `.env`:
+
+```sh
+node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs migrate
+```
+
+If `DATABASE_URL` and any required `DATABASE_AUTH_TOKEN` are already exported, use `pnpm db:migrate`.
+The migrations add editor settings to the existing handbook and keep its entries visible.
+
+After signing in, open **Edit handbook**. Edit pages in **Visual** or **Markdown** mode, then
+use **Preview** to check the public rendering. Saving takes effect immediately. Some Markdown,
+including handbook callouts, uses source mode if the visual editor cannot preserve it.
+
+On a folder's editor screen, set its sort order or use **Custom** to arrange pages and subfolders.
+The editor home has its own sort order. Hidden entries stay in the editor; hiding a folder hides
+everything inside it from readers, including from search and direct links.
+
+## Install on your phone
+
+Open the handbook on its deployed HTTPS URL:
+
+- **iPhone (Safari):** Tap **Share → Add to Home Screen**, enable **Open as Web App** if
+  shown, then tap **Add**.
+- **Android (Chrome):** Tap **⋮ → Install app**. If the menu shows **Add to Home
+  screen** instead, tap it and choose **Install** when prompted.
+
+Launch **EFRT Handbook** from the Home Screen using the EFRT roundel icon. Open the
+handbook online and wait for **Handbook ready offline** in the footer. You can then
+reopen it, search titles, browse folders, and read published pages without a
+connection, including pages you haven't visited yet. The saved copy refreshes during
+later online visits. Editor sign-in, editing, and account actions require a
+connection, as do external links and remotely hosted media.
+
 ## Building
 
 To create a production version of your app:

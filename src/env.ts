@@ -4,5 +4,6 @@ export const variables = defineEnvVars({
 	DATABASE_URL: { description: 'The database connection string.' },
 	DATABASE_AUTH_TOKEN: {
 		description: 'Auth token for the [Turso](https://turso.tech) database.'
-	}
+	},
+	AUTH_SESSION_SECRET: { description: 'Secret used to encrypt authentication cookies.' }
 });
