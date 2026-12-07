@@ -1,6 +1,6 @@
 import { randomUUIDv7, type UUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { db } from '#lib/server/db/index.js';
+import { getDb } from '#lib/server/db/index.js';
 import { folders, pages } from '#lib/server/db/schema.js';
 import { Page } from './page';
 
@@ -24,11 +24,12 @@ export class Folder {
 	}
 
 	public static async fetchAll(): Promise<Folder[]> {
-		const rows = await db.select().from(folders).orderBy(folders.name, folders.id);
+		const rows = await getDb().select().from(folders).orderBy(folders.name, folders.id);
 		return rows.map(Folder.fromRow);
 	}
 
 	public async fetchChildren(): Promise<{ folders: Folder[]; pages: Page[] }> {
+		const db = getDb();
 		const [childFolders, childPages] = await db.batch([
 			db
 				.select()
@@ -47,7 +48,7 @@ export class Folder {
 		icon: string | null = null
 	): Promise<Folder> {
 		const row = { id: randomUUIDv7(), name, parentId, icon };
-		await db.insert(folders).values(row);
+		await getDb().insert(folders).values(row);
 		return Folder.fromRow(row);
 	}
 
@@ -56,7 +57,7 @@ export class Folder {
 	}
 
 	public async setIcon(icon: string | null): Promise<void> {
-		const updated = await db
+		const updated = await getDb()
 			.update(folders)
 			.set({ icon })
 			.where(eq(folders.id, this.id))
@@ -67,7 +68,7 @@ export class Folder {
 	}
 
 	public static async findByPageId(pageId: UUID): Promise<Folder | undefined> {
-		const [folder] = await db
+		const [folder] = await getDb()
 			.select({
 				id: folders.id,
 				name: folders.name,
@@ -82,7 +83,7 @@ export class Folder {
 	}
 
 	public static async movePage(pageId: UUID, fromFolderId: UUID, toFolderId: UUID): Promise<void> {
-		const updated = await db
+		const updated = await getDb()
 			.update(pages)
 			.set({ folderId: toFolderId })
 			.where(and(eq(pages.id, pageId), eq(pages.folderId, fromFolderId)))

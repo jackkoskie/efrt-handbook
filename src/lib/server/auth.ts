@@ -5,7 +5,7 @@ import { and, eq, isNotNull, lt, lte, sql } from 'drizzle-orm';
 import { getIronSession, type CookieStore } from 'iron-session';
 import { createHmac, type UUID } from 'node:crypto';
 import { hashNewPassword, isUsername, normalizeUsername, verifyPassword } from './credentials.js';
-import { db } from './db/index.js';
+import { getDb } from './db/index.js';
 import { signInLimits, users } from './db/schema.js';
 
 type Session = { userId?: UUID; version?: number };
@@ -51,7 +51,7 @@ export async function getAuthUser(event: RequestEvent): Promise<AuthUser | null>
 	const session = await getSession(event);
 	if (!session.userId || session.version === undefined) return null;
 
-	const [user] = await db
+	const [user] = await getDb()
 		.select({ id: users.id, name: users.name })
 		.from(users)
 		.where(
@@ -67,6 +67,7 @@ export async function getAuthUser(event: RequestEvent): Promise<AuthUser | null>
 export async function allowSignIn(address: string): Promise<boolean> {
 	const now = Date.now();
 	const key = createHmac('sha256', sessionSecret()).update(`sign-in:${address}`).digest('hex');
+	const db = getDb();
 
 	await db.delete(signInLimits).where(lte(signInLimits.expiresAt, now));
 	const [limit] = await db
@@ -89,7 +90,7 @@ export async function signIn(
 	username = normalizeUsername(username);
 	if (!isUsername(username) || !password) return false;
 
-	const [user] = await db
+	const [user] = await getDb()
 		.select({ id: users.id, passwordHash: users.passwordHash, version: users.sessionVersion })
 		.from(users)
 		.where(eq(users.username, username));
@@ -108,7 +109,7 @@ export async function changePassword(event: RequestEvent, password: string): Pro
 	if (!session.userId || session.version === undefined) return false;
 
 	const passwordHash = await hashNewPassword(password);
-	const [updated] = await db
+	const [updated] = await getDb()
 		.update(users)
 		.set({ passwordHash, sessionVersion: sql`${users.sessionVersion} + 1` })
 		.where(

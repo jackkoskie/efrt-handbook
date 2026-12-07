@@ -1,9 +1,9 @@
 import type { UUID } from 'node:crypto';
 import type { HandbookSortMode } from '#lib/handbook.js';
-import type { db } from './db/index.js';
+import type { getDb } from './db/index.js';
 import { folders, handbookAliases, handbookSettings, pages } from './db/schema.js';
 
-export type HandbookDatabase = typeof db;
+export type HandbookDatabase = ReturnType<typeof getDb>;
 export type HandbookTransaction = Parameters<Parameters<HandbookDatabase['transaction']>[0]>[0];
 
 const reservedRootPaths = new Set([

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { handbookIcon } from '#lib/handbook-icons.js';
 import { getHandbookMarkdownLinks } from '#lib/handbook-markdown.js';
 import type { HandbookSortMode } from '#lib/handbook.js';
-import { db } from './db/index.js';
+import { getDb } from './db/index.js';
 import { folders, handbookAliases, handbookSettings, pages } from './db/schema.js';
 import {
 	buildHandbookTree,
@@ -36,7 +36,7 @@ export class HandbookEditError extends Error {
 }
 
 export async function loadEditor(id: UUID | null) {
-	const snapshot = await readHandbook(db);
+	const snapshot = await readHandbook(getDb());
 	const tree = buildHandbookTree(snapshot);
 	const entry = id ? snapshot.entries.find((row) => row.id === id) : null;
 	if (id && !entry) return null;
@@ -142,7 +142,7 @@ export async function changeHandbook(
 	userId: UUID,
 	confirmed: boolean
 ) {
-	return db.transaction(async (tx) => {
+	return getDb().transaction(async (tx) => {
 		const snapshot = await readHandbook(tx);
 		if (snapshot.settings.revision !== revision) {
 			throw new HandbookEditError(

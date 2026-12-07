@@ -1,6 +1,6 @@
 import { randomUUIDv7, type UUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { db } from '#lib/server/db/index.js';
+import { getDb } from '#lib/server/db/index.js';
 import { pages } from '#lib/server/db/schema.js';
 import { Folder } from './folder';
 
@@ -40,7 +40,7 @@ export class Page {
 	}
 
 	public static async fetchAll(): Promise<Page[]> {
-		const rows = await db.select().from(pages).orderBy(pages.title, pages.id);
+		const rows = await getDb().select().from(pages).orderBy(pages.title, pages.id);
 		return rows.map(Page.fromRow);
 	}
 
@@ -62,7 +62,7 @@ export class Page {
 			title,
 			lastModifiedBy: authorID
 		};
-		await db.insert(pages).values(row);
+		await getDb().insert(pages).values(row);
 		return Page.fromRow(row);
 	}
 
@@ -86,7 +86,7 @@ export class Page {
 	): Promise<void> {
 		const lastModifiedAt = new Date();
 		const values = { ...changes, lastModifiedBy: authorID, lastModifiedAt };
-		const updated = await db
+		const updated = await getDb()
 			.update(pages)
 			.set(values)
 			.where(eq(pages.id, this.id))

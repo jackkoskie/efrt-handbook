@@ -105,6 +105,14 @@ To create a production version of your app:
 npm run build
 ```
 
-You can preview the production build with `npm run preview`.
+### Cloudflare Pages
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+Connect the repository to a **Pages** project and set the build command to `pnpm run build` and the
+output directory to `.svelte-kit/cloudflare`. Use Node 24 and set `PNPM_VERSION` to `12.26.0`.
+
+Set `DATABASE_URL` to your remote Turso/libSQL URL, and configure `DATABASE_AUTH_TOKEN` and
+`AUTH_SESSION_SECRET` as Pages secrets. The editor's Argon2 password checks exceed the Workers Free
+plan's 10 ms CPU budget; use the Workers Paid plan for editor sign-in.
+
+Run `pnpm preview` after building to serve the Pages output locally with Wrangler. Local `file:`
+SQLite databases are supported by `pnpm dev`.

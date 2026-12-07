@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { handbookIcon } from '#lib/handbook-icons.js';
 import type { HandbookLocation, IndexedEntry } from '#lib/handbook.js';
 import { renderHandbookMarkdown } from '#lib/handbook-markdown.js';
-import { db } from './db/index.js';
+import { getDb } from './db/index.js';
 import { handbookSettings } from './db/schema.js';
 import { buildHandbookTree, readHandbook, type StoredHandbookEntry } from './handbook-tree.js';
 
@@ -10,7 +10,7 @@ const cacheDuration = 60_000;
 let cached: { expiresAt: number; index: Awaited<ReturnType<typeof loadIndex>> } | undefined;
 
 async function loadIndex() {
-	const snapshot = await readHandbook(db);
+	const snapshot = await readHandbook(getDb());
 	const tree = buildHandbookTree(snapshot);
 	const entriesByPath = new Map<string, IndexedEntry>();
 	const childrenByPath = new Map<string, IndexedEntry[]>();
@@ -70,7 +70,7 @@ async function loadIndex() {
 }
 
 export async function getHandbookIndex() {
-	const [settings] = await db
+	const [settings] = await getDb()
 		.select({ revision: handbookSettings.revision })
 		.from(handbookSettings)
 		.where(eq(handbookSettings.id, 1));

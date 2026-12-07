@@ -1,8 +1,17 @@
-import { hash, verify, type Options } from '@node-rs/argon2';
-import { randomBytes } from 'node:crypto';
+import { argon2id } from '@noble/hashes/argon2.js';
+import { Buffer } from 'node:buffer';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 
-const hashOptions: Options = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
+const hashOptions = { m: 19456, t: 2, p: 1, dkLen: 32 };
+const hashPrefix = `$argon2id$v=19$m=${hashOptions.m},t=${hashOptions.t},p=${hashOptions.p}$`;
+const encodedHash = /^([A-Za-z0-9+/]{22})\$([A-Za-z0-9+/]{43})$/;
 let dummyHash: Promise<string> | undefined;
+
+async function hash(password: string | Uint8Array): Promise<string> {
+	const salt = randomBytes(16);
+	const digest = argon2id(password, salt, hashOptions);
+	return `${hashPrefix}${salt.toString('base64').slice(0, -2)}$${Buffer.from(digest).toString('base64').slice(0, -1)}`;
+}
 
 export const maxPasswordLength = 256;
 
@@ -29,7 +38,7 @@ export function hashPassword(password: string): Promise<string> {
 }
 
 export function hashNewPassword(password: string): Promise<string> {
-	return hash(password, hashOptions);
+	return hash(password);
 }
 
 export async function verifyPassword(
@@ -37,7 +46,12 @@ export async function verifyPassword(
 	password: string
 ): Promise<boolean> {
 	// Do the same expensive check for unknown and disabled accounts.
-	const candidate = passwordHash ?? (await (dummyHash ??= hash(randomBytes(32), hashOptions)));
-	const valid = await verify(candidate, password);
+	const candidate = passwordHash ?? (await (dummyHash ??= hash(randomBytes(32))));
+	if (!candidate.startsWith(hashPrefix)) return false;
+	const match = encodedHash.exec(candidate.slice(hashPrefix.length));
+	if (!match) return false;
+	const salt = Buffer.from(match[1], 'base64');
+	const expected = Buffer.from(match[2], 'base64');
+	const valid = timingSafeEqual(argon2id(password, salt, hashOptions), expected);
 	return passwordHash !== null && valid;
 }

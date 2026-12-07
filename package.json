@@ -11,7 +11,7 @@
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
-		"preview": "vite preview",
+		"preview": "wrangler pages dev",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
@@ -51,7 +51,7 @@
 		"@mdsvex/plugin-tabs": "^0.1.0",
 		"@mdsvex/plugin-toc": "^0.1.0",
 		"@mdsvex/prettier-plugin": "^0.1.0",
-		"@sveltejs/adapter-auto": "^8.0.1",
+		"@sveltejs/adapter-cloudflare": "^8.0.4",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-devtools-svelte": "^0.11.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
@@ -89,12 +89,13 @@
 		"typescript-eslint": "^8.72.2",
 		"vite": "^8.3.8",
 		"vitest": "^5.1.0",
-		"vitest-browser-svelte": "^3.1.0"
+		"vitest-browser-svelte": "^3.1.0",
+		"wrangler": "4.171.0"
 	},
 	"dependencies": {
 		"@milkdown/crepe": "^7.23.1",
 		"@milkdown/kit": "7.23.1",
-		"@node-rs/argon2": "^2.2.2",
+		"@noble/hashes": "^2.5.0",
 		"iron-session": "^9.1.1",
 		"lucide-static": "^1.88.0",
 		"markdown-it": "^15.0.3",

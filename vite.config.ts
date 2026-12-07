@@ -20,10 +20,10 @@ import { mdsvex } from 'mdsvex';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	plugins: [
 		// Keep DevTools available without wrapping Svelte's hydration and render functions.
 		svelteDevtools({ componentTracking: false }),
@@ -59,10 +59,8 @@ export default defineConfig({
 				experimental: { async: true }
 			},
 
-			// adapter-auto only supports some environments, see https://svelte.dev/docs/kit/adapter-auto for a list.
-			// If your environment is not supported, or you settled on a specific environment, switch out the adapter.
-			// See https://svelte.dev/docs/kit/adapters for more information about adapters.
-			adapter: adapter(),
+			// Keep local development on Node so file: SQLite databases still work.
+			adapter: command === 'build' ? adapter() : undefined,
 			experimental: { remoteFunctions: true }
 		})
 	],
@@ -95,4 +93,4 @@ export default defineConfig({
 		]
 	},
 	devtools: { apply: 'serve', clientAuth: true }
-});
+}));
