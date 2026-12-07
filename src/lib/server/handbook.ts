@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { handbookIcon } from '#lib/handbook-icons.js';
+import type { ImageMetadata } from '#lib/handbook-image.js';
 import type { HandbookLocation, IndexedEntry } from '#lib/handbook.js';
 import { renderHandbookMarkdown } from '#lib/handbook-markdown.js';
 import { getDb } from './db/index.js';
@@ -17,6 +18,8 @@ async function loadIndex() {
 	const redirects = new Map<string, string>();
 	const pageContent = new Map<string, string | null>();
 	const pageHtml = new Map<string, string | null>();
+	const pageImages = new Map<string, ImageMetadata>();
+	const imagesByKey = new Map<string, ImageMetadata>();
 
 	function listChildren(parentId: StoredHandbookEntry['parentId'], parents: HandbookLocation[]) {
 		const indexed = new Map<StoredHandbookEntry['id'], IndexedEntry>();
@@ -37,6 +40,10 @@ async function loadIndex() {
 				childrenByPath.set(path, listChildren(id, [...parents, { title, path }]));
 			} else {
 				pageContent.set(path, row.content);
+				if (row.image) {
+					pageImages.set(path, row.image);
+					imagesByKey.set(row.image.key, row.image);
+				}
 			}
 		}
 		return tree.list(parentId).flatMap(({ id }) => {
@@ -58,6 +65,8 @@ async function loadIndex() {
 		entriesByPath,
 		childrenByPath,
 		redirects,
+		pageImages,
+		imagesByKey,
 		getPageHtml(this: void, path: string) {
 			if (!pageContent.has(path)) return undefined;
 			if (!pageHtml.has(path)) {

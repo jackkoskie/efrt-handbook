@@ -3,5 +3,13 @@
 	"name": "efrt-handbook",
 	"pages_build_output_dir": ".svelte-kit/cloudflare",
 	"compatibility_date": "2026-12-01",
-	"compatibility_flags": ["nodejs_compat"]
+	"compatibility_flags": ["nodejs_compat"],
+	"r2_buckets": [{ "binding": "HANDBOOK_IMAGES", "bucket_name": "efrt-handbook-images" }],
+	"env": {
+		"preview": {
+			"r2_buckets": [
+				{ "binding": "HANDBOOK_IMAGES", "bucket_name": "efrt-handbook-images-preview" }
+			]
+		}
+	}
 }

@@ -77,6 +77,12 @@ After signing in, open **Edit handbook**. Edit pages in **Visual** or **Markdown
 use **Preview** to check the public rendering. Saving takes effect immediately. Some Markdown,
 including handbook callouts, uses source mode if the visual editor cannot preserve it.
 
+To make an image page, open a folder and choose **New page → Image**. Upload a still PNG,
+JPEG, or WebP and provide alt text. Use **Keep original** for diagrams and fine print, or
+**Compress image** to reduce the download size. The editor previews the file that will be
+saved. You can replace it later without changing the page link. Published image pages are
+included in the offline download.
+
 On a folder's editor screen, set its sort order or use **Custom** to arrange pages and subfolders.
 The editor home has its own sort order. Hidden entries stay in the editor; hiding a folder hides
 everything inside it from readers, including from search and direct links.
@@ -116,3 +122,14 @@ plan's 10 ms CPU budget; use the Workers Paid plan for editor sign-in.
 
 Run `pnpm preview` after building to serve the Pages output locally with Wrangler. Local `file:`
 SQLite databases are supported by `pnpm dev`.
+
+#### Image storage
+
+Create private R2 buckets `efrt-handbook-images` and `efrt-handbook-images-preview` before
+deploying. Keep public access disabled. `wrangler.jsonc` binds each bucket as `HANDBOOK_IMAGES`
+in its respective Pages environment. Use separate preview database credentials so preview edits
+write both metadata and images to preview resources. Apply the Drizzle migrations to each
+database before deploying.
+
+For `pnpm dev` and `pnpm preview`, Wrangler emulates R2 locally with the configured binding;
+no live bucket credentials are required. Use `pnpm dev` to develop with a local SQLite file.

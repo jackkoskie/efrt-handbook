@@ -5,7 +5,9 @@
 	import { untrack } from 'svelte';
 	import HandbookPage from '#lib/components/handbook-page.svelte';
 	import HandbookIconPicker from '#lib/components/handbook-icon-picker.svelte';
+	import HandbookImageEditor from '#lib/components/handbook-image-editor.svelte';
 	import HandbookVisualEditor from '#lib/components/handbook-visual-editor.svelte';
+	import { imageVersion } from '#lib/handbook-image.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import type { PageProps } from './$types';
@@ -26,6 +28,10 @@
 		untrack(() => data.customOrder ?? data.children.map(({ id }) => id))
 	);
 	let createKind = $state<'Folder' | 'Page' | null>(null);
+	let createPageType = $state<'text' | 'image'>('text');
+	let entryImageDirty = $state(false);
+	let createImageEditor = $state<{ addImage(fields: FormData): boolean }>();
+	let entryImageEditor = $state<{ addImage(fields: FormData): boolean }>();
 	let createTitle = $state('');
 	let createIcon = $state('');
 	let createHidden = $state(false);
@@ -54,14 +60,19 @@
 				parentId !== (data.entry.parentId ?? '') ||
 				hidden !== data.entry.hidden ||
 				icon !== (data.entry.icon ?? '') ||
-				content !== (data.entry.content ?? ''))
+				content !== (data.entry.content ?? '') ||
+				entryImageDirty)
 	);
 	const sortDirty = $derived(
 		sortMode !== data.sortMode ||
 			(sortMode === 'custom' && customOrder.join(',') !== initialOrder.join(','))
 	);
 	const createDirty = $derived(
-		createKind !== null && (createTitle.trim() !== '' || createHidden || createIcon !== '')
+		createKind !== null &&
+			(createTitle.trim() !== '' ||
+				createHidden ||
+				createIcon !== '' ||
+				(createKind === 'Page' && createPageType === 'image'))
 	);
 	let savedNavigation = false;
 
@@ -80,6 +91,8 @@
 		customOrder = initialOrder;
 		visualNotice = '';
 		createKind = null;
+		createPageType = 'text';
+		entryImageDirty = false;
 		createTitle = '';
 		createIcon = '';
 		createHidden = false;
@@ -169,6 +182,8 @@
 		const fields = new FormData(event.currentTarget as HTMLFormElement);
 		fields.set('operation', operation);
 		fields.set('revision', String(data.revision));
+		if (operation === 'create' && createImageEditor && !createImageEditor.addImage(fields)) return;
+		if (operation === 'save' && entryImageEditor && !entryImageEditor.addImage(fields)) return;
 		if (operation === 'save' && data.entry?.kind === 'Page') {
 			if (content !== (data.entry.content ?? '')) fields.set('content', content);
 			else if (data.entry.content !== null) fields.set('content', data.entry.content);
@@ -265,6 +280,7 @@
 	<form
 		method="POST"
 		action="?/change"
+		enctype="multipart/form-data"
 		class="grid gap-4"
 		onsubmit={(event) => submit(event, 'save')}
 	>
@@ -310,7 +326,20 @@
 				</label>
 			</div>
 		</fieldset>
-		{#if data.entry.kind === 'Page'}
+		{#if data.entry.image}
+			{#key data.revision}
+				<HandbookImageEditor
+					bind:this={entryImageEditor}
+					bind:dirty={entryImageDirty}
+					image={data.entry.image}
+					savedUrl={resolve('/editor/image/[id]/[version]', {
+						id: data.entry.id,
+						version: imageVersion(data.entry.image.key)
+					})}
+					disabled={pending}
+				/>
+			{/key}
+		{:else if data.entry.kind === 'Page'}
 			<section aria-labelledby="page-content">
 				<h2 id="page-content" class="mb-2">Page content</h2>
 				<div class="mb-2 flex flex-wrap gap-2">
@@ -463,11 +492,39 @@
 			<form
 				method="POST"
 				action="?/change"
+				enctype="multipart/form-data"
 				class="mt-3 grid gap-3 rounded border border-handbook-border bg-white p-3"
 				onsubmit={(event) => submit(event, 'create')}
 			>
 				<input type="hidden" name="kind" value={createKind} />
 				<input type="hidden" name="parentId" value={data.entry?.id ?? ''} />
+				{#if createKind === 'Page'}
+					<fieldset disabled={pending}>
+						<legend>Page type</legend>
+						<div class="flex flex-wrap gap-x-4">
+							<div class="flex items-center gap-2">
+								<input
+									id="create-text-page"
+									type="radio"
+									name="pageType"
+									value="text"
+									bind:group={createPageType}
+								/>
+								<label class="flex min-h-12 items-center" for="create-text-page">Text</label>
+							</div>
+							<div class="flex items-center gap-2">
+								<input
+									id="create-image-page"
+									type="radio"
+									name="pageType"
+									value="image"
+									bind:group={createPageType}
+								/>
+								<label class="flex min-h-12 items-center" for="create-image-page">Image</label>
+							</div>
+						</div>
+					</fieldset>
+				{/if}
 				<label class="grid gap-1">
 					{createKind === 'Folder' ? 'New folder name' : 'New page title'}
 					<input
@@ -494,6 +551,9 @@
 					/>
 					<label for="create-hidden" class="flex min-h-11 items-center">Create as hidden</label>
 				</div>
+				{#if createKind === 'Page' && createPageType === 'image'}
+					<HandbookImageEditor bind:this={createImageEditor} disabled={pending} />
+				{/if}
 				<div class="flex gap-2">
 					<Button type="submit" disabled={pending || !ready}>
 						Create {createKind.toLowerCase()}
@@ -504,6 +564,7 @@
 						disabled={pending}
 						onclick={() => {
 							createKind = null;
+							createPageType = 'text';
 							createTitle = '';
 							createIcon = '';
 							createHidden = false;

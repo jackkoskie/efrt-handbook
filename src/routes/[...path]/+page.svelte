@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import HandbookIndex from '#lib/components/handbook-index.svelte';
 	import HandbookPage from '#lib/components/handbook-page.svelte';
+	import { imageVersion } from '#lib/handbook-image.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -34,6 +35,22 @@
 {#if data.kind === 'Folder'}
 	<h1 class="my-3">{data.title}</h1>
 	<HandbookIndex entries={data.entries} />
+{:else if data.image}
+	<article class="mt-3" aria-labelledby="handbook-image-title">
+		<h1 id="handbook-image-title" class="sr-only">{data.title}</h1>
+		<img
+			class="mx-auto h-auto max-w-full"
+			src={resolve('/handbook-images/[version]', { version: imageVersion(data.image.key) })}
+			alt={data.image.alt}
+			width={data.image.width}
+			height={data.image.height}
+			fetchpriority="high"
+			aria-describedby={data.image.description ? 'handbook-image-description' : undefined}
+		/>
+		{#if data.image.description}
+			<p id="handbook-image-description" hidden>{data.image.description}</p>
+		{/if}
+	</article>
 {:else}
 	<HandbookPage title={data.title} html={data.html} />
 {/if}

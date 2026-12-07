@@ -6,7 +6,7 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
 	const { params, url } = event;
-	const { entriesByPath, childrenByPath, getPageHtml, redirects, revision } =
+	const { entriesByPath, childrenByPath, getPageHtml, redirects, revision, pageImages } =
 		await getHandbookIndex();
 	const entry = entriesByPath.get(params.path);
 	const destination = redirects.get(params.path);
@@ -24,5 +24,5 @@ export const load: PageServerLoad = async (event) => {
 
 	const html = getPageHtml(path);
 	if (html === undefined) error(404, 'Handbook page not found');
-	return { kind, title, trail, html };
+	return { kind, title, trail, html, image: pageImages.get(path) ?? null };
 };

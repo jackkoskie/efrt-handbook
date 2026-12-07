@@ -1,5 +1,6 @@
 import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
+import { imageFormats, publicImageDirectory, type ImageFormat } from '#lib/handbook-image.js';
 import {
 	offlineCopyHeader,
 	offlineCopyTag,
@@ -23,6 +24,7 @@ const buildAssets = new Set(immutable.map(({ path }) => assetUrl(path)));
 const staticAssets = new Set(assets.map(({ path }) => assetUrl(path)));
 const rootPath = new URL(scope).pathname;
 const immutablePrefix = assetUrl('_app/immutable/');
+const publicImagePrefix = assetUrl(`${publicImageDirectory}/`);
 
 type Snapshot = { cacheName: string; version: string; revision: number };
 type DownloadState = {
@@ -87,6 +89,24 @@ async function saveSnapshot(manifest: OfflineManifest, state: DownloadState) {
 				throw new Error('The published handbook changed or a page could not be downloaded');
 			}
 			await cache.put(documentKey(url.pathname), response);
+		}),
+		...manifest.images.map((path) => async () => {
+			const url = new URL(path, scope);
+			if (!url.href.startsWith(publicImagePrefix) || url.search || url.hash) {
+				throw new Error('Invalid offline image URL');
+			}
+			const response = await downloadResponse(url.href, {
+				accept: 'image/*',
+				[offlineCopyHeader]: tag
+			});
+			if (
+				!response.ok ||
+				response.headers.get(offlineCopyHeader) !== tag ||
+				!imageFormats.includes(response.headers.get('content-type') as ImageFormat)
+			) {
+				throw new Error('The published handbook changed or an image could not be downloaded');
+			}
+			await cache.put(url.href, response);
 		}),
 		...[...buildAssets, ...staticAssets].map((url) => async () => {
 			const existing =
@@ -246,10 +266,10 @@ async function navigate(request: Request, url: URL) {
 	return (await savedDocument(url)) ?? online ?? connectionUnavailable();
 }
 
-async function savedAsset(request: Request) {
+async function savedAsset(request: Request, includePreviousBuild = true) {
 	try {
 		const { current, previousBuild } = await readState();
-		for (const snapshot of [current, previousBuild]) {
+		for (const snapshot of [current, includePreviousBuild ? previousBuild : undefined]) {
 			if (!snapshot) continue;
 			// The download has no Origin header, while module requests can include one.
 			// These same-origin assets are public files fetched without credentials.
@@ -273,6 +293,16 @@ worker.addEventListener('fetch', (event) => {
 		event.respondWith(navigate(request, url));
 	} else if (url.href.startsWith(immutablePrefix) && !request.headers.has('range')) {
 		event.respondWith(savedAsset(request).then((response) => response ?? fetch(request)));
+	} else if (url.href.startsWith(publicImagePrefix) && !request.headers.has('range')) {
+		event.respondWith(
+			fetch(request)
+				.catch(() => undefined)
+				.then(async (response) => {
+					if (response && response.status < 500) return response;
+					// A current 404 can mean the image was hidden. Only fall back on connection errors.
+					return (await savedAsset(request, false)) ?? response ?? Response.error();
+				})
+		);
 	} else if (staticAssets.has(url.href) && !request.headers.has('range')) {
 		event.respondWith(
 			fetch(request).catch(async () => (await savedAsset(request)) ?? Response.error())

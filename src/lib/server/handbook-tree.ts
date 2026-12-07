@@ -11,6 +11,7 @@ const reservedRootPaths = new Set([
 	'change-password',
 	'privacy-policy',
 	'editor',
+	'handbook-images',
 	'offline-handbook'
 ]);
 

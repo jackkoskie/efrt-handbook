@@ -1,6 +1,7 @@
 import { index, integer, sqliteTable, text, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { UUID } from 'node:crypto';
 import { handbookSortModes } from '../../handbook.ts';
+import type { ImageMetadata } from '../../handbook-image.ts';
 
 export const users = sqliteTable('users', {
 	id: text('id').$type<UUID>().primaryKey(),
@@ -47,6 +48,7 @@ export const pages = sqliteTable(
 		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 		lastModifiedAt: integer('last_modified_at', { mode: 'timestamp_ms' }),
 		content: text('content'),
+		image: text('image', { mode: 'json' }).$type<ImageMetadata>(),
 		icon: text('icon'),
 		hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
 		position: integer('position'),

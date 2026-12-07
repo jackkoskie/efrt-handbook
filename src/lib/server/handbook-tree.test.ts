@@ -59,6 +59,7 @@ function page(
 		createdAt: new Date(0),
 		lastModifiedAt: null,
 		lastModifiedBy: id,
+		image: null,
 		content: null
 	};
 }

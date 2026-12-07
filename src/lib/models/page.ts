@@ -56,6 +56,7 @@ export class Page {
 			createdAt: new Date(),
 			lastModifiedAt: null,
 			content: null,
+			image: null,
 			hidden: false,
 			position: null,
 			icon,

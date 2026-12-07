@@ -1,9 +1,17 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import type { UUID } from 'node:crypto';
+import { randomUUID, type UUID } from 'node:crypto';
 import { handbookSortModes, type HandbookSortMode } from '#lib/handbook.js';
 import { renderHandbookMarkdown } from '#lib/handbook-markdown.js';
+import {
+	imageAltLimit,
+	imageDescriptionLimit,
+	imageUploadLimit,
+	type ImageMetadata
+} from '#lib/handbook-image.js';
+import { inspectHandbookImage } from '#lib/inspect-handbook-image.js';
 import { changeHandbook, HandbookEditError, loadEditor } from '#lib/server/handbook-editor.js';
+import { discardUnreferencedImage, imageBucket } from '#lib/server/handbook-images.js';
 import type { Actions, PageServerLoad } from './$types';
 
 function entryId(value: string | null | undefined): UUID | null {
@@ -48,8 +56,12 @@ export const actions: Actions = {
 	},
 	change: async ({ locals, request, params }) => {
 		if (!locals.user) return fail(401, { message: 'Sign in again before saving.' });
-		const fields = await request.formData();
+		if (Number(request.headers.get('content-length')) > imageUploadLimit + 1024 * 1024) {
+			return fail(413, { message: 'The upload is too large. Images can be up to 8 MB.' });
+		}
+		let uploadedKey: string | undefined;
 		try {
+			const fields = await request.formData();
 			const id = entryId(params.id);
 			const revisionField = field(fields, 'revision');
 			const revision = Number(revisionField);
@@ -58,19 +70,19 @@ export const actions: Actions = {
 			}
 			const confirmed = field(fields, 'confirmed') === 'yes';
 			const action = field(fields, 'operation');
-			let destination: UUID | null;
+			let result: Awaited<ReturnType<typeof changeHandbook>>;
 			if (action === 'sort') {
 				const mode = field(fields, 'sortMode') as HandbookSortMode;
 				if (!handbookSortModes.includes(mode)) throw new HandbookEditError('Invalid sort mode.');
 				const order = field(fields, 'order').split(',').filter(Boolean).map(entryId);
-				destination = await changeHandbook(
+				result = await changeHandbook(
 					{ action, id, mode, order: order.filter((id): id is UUID => id !== null) },
 					revision,
 					locals.user.id,
 					confirmed
 				);
 			} else if (action === 'delete' && id) {
-				destination = await changeHandbook({ action, id }, revision, locals.user.id, confirmed);
+				result = await changeHandbook({ action, id }, revision, locals.user.id, confirmed);
 			} else if (action === 'create' || (action === 'save' && id)) {
 				const title = field(fields, 'title').trim();
 				const kind = field(fields, 'kind');
@@ -80,14 +92,51 @@ export const actions: Actions = {
 				if (kind !== 'Folder' && kind !== 'Page') {
 					throw new HandbookEditError('Choose a valid entry type.');
 				}
+				let image;
+				if (field(fields, 'pageType') === 'image') {
+					if (kind !== 'Page') throw new HandbookEditError('Choose a valid page type.');
+					const alt = field(fields, 'imageAlt').trim();
+					const description = field(fields, 'imageDescription').trim();
+					if (!alt || alt.length > imageAltLimit || description.length > imageDescriptionLimit) {
+						throw new HandbookEditError(
+							'Enter alt text and keep it within 500 characters. The text equivalent can be up to 12,000 characters.'
+						);
+					}
+					const file = fields.get('imageFile');
+					let replacement: Omit<ImageMetadata, 'alt' | 'description'> | undefined;
+					if (file instanceof File && file.size) {
+						if (file.size > imageUploadLimit) {
+							throw new HandbookEditError('Images can be up to 8 MB after compression.', 413);
+						}
+						const bytes = await file.arrayBuffer();
+						let details;
+						try {
+							details = inspectHandbookImage(new Uint8Array(bytes));
+						} catch (error) {
+							throw new HandbookEditError((error as Error).message);
+						}
+						uploadedKey = `images/${randomUUID()}`;
+						try {
+							await imageBucket().put(uploadedKey, bytes);
+						} catch (error) {
+							console.error('Could not upload handbook image', error);
+							throw new HandbookEditError('Image storage is unavailable. Try saving again.', 503);
+						}
+						replacement = { key: uploadedKey, ...details };
+					} else if (action === 'create' || (file instanceof File && file.name)) {
+						throw new HandbookEditError('Choose a non-empty image to upload.');
+					}
+					image = { alt, description, replacement };
+				}
 				const values = {
 					title,
 					icon: fields.has('icon') ? field(fields, 'icon') || null : undefined,
 					parentId: entryId(field(fields, 'parentId')),
 					hidden: field(fields, 'hidden') === 'on',
-					content: fields.has('content') ? markdown(fields) : null
+					content: fields.has('content') ? markdown(fields) : null,
+					image
 				};
-				destination = await changeHandbook(
+				result = await changeHandbook(
 					action === 'create'
 						? { action, kind, fields: values }
 						: { action, id: id!, fields: values },
@@ -98,14 +147,17 @@ export const actions: Actions = {
 			} else {
 				throw new HandbookEditError('Invalid editor action.');
 			}
-			return { saved: true, destination };
+			if (result.retiredImageKey) await discardUnreferencedImage(result.retiredImageKey);
+			return { saved: true, destination: result.destination };
 		} catch (error) {
 			if (error instanceof HandbookEditError) {
+				if (uploadedKey) await discardUnreferencedImage(uploadedKey);
 				return fail(error.status, {
 					message: error.message,
 					needsConfirmation: error.needsConfirmation
 				});
 			}
+			// A transport error can obscure a successful commit. Leave the upload intact.
 			throw error;
 		}
 	}

@@ -28,6 +28,7 @@
 		"user:manage": "node --env-file-if-exists=.env scripts/manage-users.ts"
 	},
 	"devDependencies": {
+		"@cloudflare/workers-types": "5.20261201.1",
 		"@eslint/js": "^10.0.1",
 		"@fontsource-variable/inter": "^5.3.0",
 		"@internationalized/date": "^3.12.4",
@@ -96,6 +97,7 @@
 		"@milkdown/crepe": "^7.23.1",
 		"@milkdown/kit": "7.23.1",
 		"@noble/hashes": "^2.5.0",
+		"image-size": "^2.3.0",
 		"iron-session": "^9.1.1",
 		"lucide-static": "^1.88.0",
 		"markdown-it": "^15.0.3",

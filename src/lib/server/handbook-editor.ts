@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { handbookIcon } from '#lib/handbook-icons.js';
 import { getHandbookMarkdownLinks } from '#lib/handbook-markdown.js';
 import type { HandbookSortMode } from '#lib/handbook.js';
+import type { ImageMetadata } from '#lib/handbook-image.js';
 import { getDb } from './db/index.js';
 import { folders, handbookAliases, handbookSettings, pages } from './db/schema.js';
 import {
@@ -18,6 +19,9 @@ type EntryFields = {
 	hidden: boolean;
 	content: string | null;
 	icon?: string | null;
+	image?: Pick<ImageMetadata, 'alt' | 'description'> & {
+		replacement?: Omit<ImageMetadata, 'alt' | 'description'>;
+	};
 };
 type Change =
 	| { action: 'create'; kind: StoredHandbookEntry['kind']; fields: EntryFields }
@@ -28,7 +32,7 @@ type Change =
 export class HandbookEditError extends Error {
 	constructor(
 		message: string,
-		readonly status: 400 | 404 | 409 = 400,
+		readonly status: 400 | 404 | 409 | 413 | 503 = 400,
 		readonly needsConfirmation = false
 	) {
 		super(message);
@@ -71,7 +75,8 @@ export async function loadEditor(id: UUID | null) {
 					parentId: entry.parentId,
 					icon: entry.icon,
 					iconPreview: handbookIcon(entry.icon),
-					content: entry.kind === 'Page' ? entry.content : null
+					content: entry.kind === 'Page' ? entry.content : null,
+					image: entry.kind === 'Page' ? entry.image : null
 				}
 			: null,
 		children: children.map(describe),
@@ -160,6 +165,7 @@ export async function changeHandbook(
 		let destination = current?.id ?? null;
 		let rootMode = snapshot.settings.sortMode;
 		let pathsChanged = false;
+		let retiredImageKey: string | undefined;
 
 		if (change.action === 'sort') {
 			if (current?.kind === 'Page') throw new HandbookEditError('Select a folder to sort.');
@@ -184,6 +190,7 @@ export async function changeHandbook(
 			if (!confirmed) throw new HandbookEditError('Confirm the deletion to continue.', 400, true);
 			const table = current.kind === 'Folder' ? folders : pages;
 			await tx.delete(table).where(eq(table.id, current.id));
+			if (current.kind === 'Page') retiredImageKey = current.image?.key;
 			entries.splice(entries.indexOf(current), 1);
 			destination = current.parentId;
 			pathsChanged = true;
@@ -194,6 +201,18 @@ export async function changeHandbook(
 				throw new HandbookEditError('Choose a valid Lucide icon.');
 			}
 			const kind = change.action === 'create' ? change.kind : current!.kind;
+			const oldImage = current?.kind === 'Page' ? current.image : null;
+			const imageEdit = change.fields.image;
+			if (imageEdit && (kind !== 'Page' || (current && !oldImage))) {
+				throw new HandbookEditError('This entry is not an image page.');
+			}
+			let image = oldImage;
+			if (imageEdit) {
+				const source = imageEdit.replacement ?? oldImage;
+				if (!source) throw new HandbookEditError('Choose an image to upload.');
+				image = { ...source, alt: imageEdit.alt, description: imageEdit.description };
+				if (imageEdit.replacement) retiredImageKey = oldImage?.key;
+			}
 			const parent = parentId ? byId.get(parentId) : undefined;
 			if ((parentId && parent?.kind !== 'Folder') || (!parentId && kind === 'Page')) {
 				throw new HandbookEditError('Choose a valid destination folder.');
@@ -243,7 +262,15 @@ export async function changeHandbook(
 					sortMode: current?.kind === 'Folder' ? current.sortMode : 'asc'
 				};
 			} else {
-				const fields = { title, folderId: parentId!, hidden, position, content, icon };
+				const fields = {
+					title,
+					folderId: parentId!,
+					hidden,
+					position,
+					content: image ? null : content,
+					image,
+					icon
+				};
 				const audit = { lastModifiedAt: now, lastModifiedBy: userId };
 				if (current)
 					await tx
@@ -284,6 +311,6 @@ export async function changeHandbook(
 			.insert(handbookSettings)
 			.values({ id: 1, ...settings })
 			.onConflictDoUpdate({ target: handbookSettings.id, set: settings });
-		return destination;
+		return { destination, retiredImageKey };
 	});
 }

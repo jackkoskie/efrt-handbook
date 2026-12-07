@@ -4,6 +4,7 @@ export type OfflineManifest = {
 	version: string;
 	revision: number;
 	pages: string[];
+	images: string[];
 };
 
 export function offlineCopyTag(version: string, revision: number) {
